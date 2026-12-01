@@ -15,9 +15,10 @@ for(const f of fs.readdirSync(nm('tesseract.js-core')))if(/^tesseract-core.*\.(j
 for(const l of ['rus','eng']){ // берём самую точную модель, какая есть в пакете
   const a=walk(nm('@tesseract.js-data/'+l)).filter(f=>f.endsWith('.traineddata.gz'));
   fs.copyFileSync(a.find(f=>f.includes('best'))||a[0],path.join(L,'lang',l+'.traineddata.gz'))}
+const BUILD=Date.now().toString(36);
 let h=fs.readFileSync(path.join(__dirname,'scanner.html'),'utf8');
 h=h.replace(/https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/[^"']+\/([^\/"']+)(?=["'])/g,(m,f)=>'lib/'+f)
-   .replace('/*OFFLINE*/false','true').replace('</head>','<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"></head>');
+   .replace('/*OFFLINE*/false','true').replace("/*BUILD*/'dev'",JSON.stringify(BUILD)).replace('</head>','<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"></head>');
 fs.writeFileSync(path.join(D,'index.html'),h);
 fs.writeFileSync(path.join(D,'icon.svg'),'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="110" fill="#19bcaa"/><path d="M160 96h140l72 72v248H160z" fill="#fff"/><path d="M200 250h120M200 300h120M200 350h80" stroke="#19bcaa" stroke-width="18" stroke-linecap="round"/></svg>');
 const zl=require('zlib');
@@ -36,8 +37,11 @@ fs.writeFileSync(path.join(D,'.nojekyll'),'');
 const wk=path.join(__dirname,'.well-known');
 if(fs.existsSync(wk)){fs.mkdirSync(path.join(D,'.well-known'),{recursive:true});for(const f of fs.readdirSync(wk))fs.copyFileSync(path.join(wk,f),path.join(D,'.well-known',f))}
 const files=walk(D).map(f=>path.relative(D,f).split(path.sep).join('/'));
-fs.writeFileSync(path.join(D,'sw.js'),`const C='scan-v2',F=${JSON.stringify(['./',...files])};
-self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
-self.addEventListener('activate',e=>e.waitUntil(clients.claim()));
-self.addEventListener('fetch',e=>e.respondWith(caches.match(e.request,{ignoreSearch:true}).then(r=>r||fetch(e.request))));`);
+fs.writeFileSync(path.join(D,'sw.js'),`const C='scan-${BUILD}',F=${JSON.stringify(['./',...files])};
+self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(C),cs=await self.clients.matchAll({includeUncontrolled:true});let i=0;
+for(const u of F){await c.add(new Request(u,{cache:'no-cache'}));i++;cs.forEach(x=>x.postMessage({t:'dl',i:i,n:F.length,u:u}))}
+self.skipWaiting()})()));
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
+self.addEventListener('fetch',e=>{const p=new URL(e.request.url).pathname;if(p.endsWith('/version.json')||p.endsWith('/sw.js'))return;e.respondWith(caches.match(e.request,{ignoreSearch:true}).then(r=>r||fetch(e.request)))});`);
+fs.writeFileSync(path.join(D,'version.json'),JSON.stringify({build:BUILD,date:new Date().toISOString().slice(0,16).replace('T',' ')+' UTC',files:files.filter(f=>f!=='.nojekyll')}));
 console.log('Готово: папка dist/. Загрузите её на https-хостинг один раз и откройте на телефоне.');

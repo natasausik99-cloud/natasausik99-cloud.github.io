@@ -65,6 +65,8 @@ nav button.on{color:var(--ac);font-weight:600}
 textarea{width:100%;height:240px;padding:10px;border-radius:10px;border:1px solid var(--ln);background:var(--bg);color:var(--tx);font:inherit}
 #toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:20px;opacity:0;transition:opacity .3s;z-index:30;pointer-events:none;max-width:90%;text-align:center}
 #qr{background:#000;color:#fff}#qv{flex:1;min-height:0;width:100%;object-fit:cover}#qr .camb{position:relative}.qfr{position:absolute;left:50%;top:40%;width:62vmin;height:62vmin;transform:translate(-50%,-50%);border:3px solid var(--ac);border-radius:18px;box-shadow:0 0 0 9999px #0006;pointer-events:none}
+.srow{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:10px 12px}
+main.set{display:flex;flex-direction:column;gap:10px;padding-bottom:14px}#ulog{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:8px 10px;font:12px/1.5 ui-monospace,Consolas,monospace;max-height:38vh;overflow:auto;white-space:pre-wrap;word-break:break-all}#ulog:empty{display:none}#upd:disabled{opacity:.6}
 </style>
 </head>
 <body>
@@ -73,10 +75,19 @@ textarea{width:100%;height:240px;padding:10px;border-radius:10px;border:1px soli
   <div class="srch" id="srch"><input id="q" type="search" placeholder="Поиск документов"></div>
   <main id="list" class="grid"></main>
   <main id="tools" class="tools" hidden></main>
+  <main id="settings" class="set" hidden>
+    <div class="srow"><span>Тема оформления</span><button class="done" id="sth">Сменить</button></div>
+    <div class="srow"><span>Автоснимок камеры</span><button class="done" id="sau">Включён</button></div>
+    <div class="srow"><span>Версия</span><span id="sver" style="color:var(--mu);text-align:right"></span></div>
+    <div style="flex:1"></div>
+    <div id="ulog" aria-live="polite"></div>
+    <button class="big" id="upd" style="margin:0">⟳ Обновить программу</button>
+  </main>
   <button id="fab" aria-label="Сканировать">📷</button>
   <nav>
     <button data-t="docs" class="on"><span class="e">📄</span>Документы</button>
     <button data-t="tools"><span class="e">🧰</span>Инструменты</button>
+    <button data-t="set"><span class="e">⚙️</span>Настройки</button>
   </nav>
 </div>
 
@@ -208,7 +219,7 @@ function renderHome(){
 const goHome=()=>{stopCam();show('home');renderHome()};
 document.querySelectorAll('nav [data-t]').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('nav [data-t]').forEach(x=>x.classList.toggle('on',x===b));
-  const t=b.dataset.t==='tools';$('list').hidden=t;$('tools').hidden=!t;$('srch').hidden=t});
+  const k=b.dataset.t;$('list').hidden=k!=='docs';$('tools').hidden=k!=='tools';$('settings').hidden=k!=='set';$('srch').hidden=k!=='docs';$('fab').hidden=k==='set'});
 $('q').oninput=renderHome;
 $('th').onclick=()=>{const r=document.documentElement,d=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme:dark)').matches;r.dataset.theme=d?'light':'dark'};
 const pick=a=>{$('fin').dataset.act=a;$('fin').click()};
@@ -489,6 +500,46 @@ function drawOut(){
       files.forEach(f=>dl(f,f.name));if(k!=='drive'&&k!=='share')toast('Сохранено в «Загрузки»')
     }catch(err){if(err&&err.name!=='AbortError')toast('Не получилось: '+(err.message||err))}}}
 $('out').onclick=openOut;
+
+/* настройки и обновление */
+const APP_BUILD=/*BUILD*/'dev';
+$('sver').textContent='сборка '+APP_BUILD+(OFFLINE?' · офлайн-версия':' · онлайн-версия');
+const syncAuto=()=>{$('sau').textContent=auto?'Включён':'Выключен';$('cauto').textContent=auto?'АВТО':'РУЧН';$('cauto').style.borderColor=auto?'#2ee6a6':'#fff'};
+const toggleAuto=()=>{auto=!auto;try{localStorage.setItem('auto',auto?'1':'0')}catch(e){}syncAuto()};
+try{auto=localStorage.getItem('auto')!=='0'}catch(e){}
+syncAuto();$('sau').onclick=toggleAuto;$('cauto').onclick=toggleAuto;$('sth').onclick=()=>$('th').onclick();
+let ulog=null;
+if(OFFLINE&&'serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(ulog&&e.data&&e.data.t==='dl')ulog('Скачано '+e.data.i+' из '+e.data.n+': '+e.data.u)});
+async function updateApp(){
+  const L=$('ulog'),b=$('upd');
+  const log=t=>{const d=document.createElement('div');d.textContent=new Date().toLocaleTimeString('ru-RU')+'  '+t;L.append(d);L.scrollTop=L.scrollHeight};
+  b.disabled=true;b.textContent='Обновляю…';L.innerHTML='';ulog=log;
+  try{
+    log('Запуск обновления. Установленная сборка: '+APP_BUILD+'.');
+    if(!OFFLINE||!('serviceWorker' in navigator)){log('Это онлайн-версия: она обновляется при каждой загрузке страницы. Перезагружаю…');setTimeout(()=>location.reload(),1500);return}
+    if(!navigator.onLine){log('Нет интернета. Включите Wi-Fi или мобильные данные и нажмите кнопку ещё раз.');return}
+    log('Интернет есть. Спрашиваю у сайта, какая версия последняя…');
+    let info;
+    try{const r=await fetch('version.json?'+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('код '+r.status);info=await r.json()}
+    catch(e){log('Не удалось узнать версию: '+e.message+'. Попробуйте позже.');return}
+    log('На сайте сборка: '+info.build+(info.date?' от '+info.date:'')+'.');
+    if(info.build===APP_BUILD){log('У вас уже последняя версия. Обновление не требуется.');return}
+    log('Найдена новая версия. Файлов для проверки: '+(info.files||[]).length+'. Начинаю загрузку…');
+    const reg=await navigator.serviceWorker.getRegistration();
+    if(!reg)throw new Error('приложение не установлено как офлайн-версия');
+    await reg.update();
+    const w=reg.installing||reg.waiting;
+    if(w){
+      const RU={installing:'установка',installed:'файлы сохранены в память телефона',activating:'включение новой версии',activated:'готово',redundant:'ошибка установки'};
+      await new Promise((res,rej)=>{
+        const chk=()=>{log('Этап: '+RU[w.state]+'.');if(w.state==='activated')res();if(w.state==='redundant')rej(new Error('установка не удалась, проверьте свободное место и интернет'))};
+        w.addEventListener('statechange',chk);chk();setTimeout(()=>rej(new Error('слишком долго, проверьте интернет и повторите')),240000)})
+    }else log('Файлы уже были загружены.');
+    log('Готово. Документы, подписи и настройки не затронуты. Перезапускаю приложение…');
+    setTimeout(()=>location.reload(),1600);
+  }catch(e){log('Ошибка: '+(e.message||e)+'.')}
+  finally{ulog=null;b.disabled=false;b.textContent='⟳ Обновить программу'}}
+$('upd').onclick=updateApp;
 
 /* QR-код */
 let qrOn=false,qid=0;
