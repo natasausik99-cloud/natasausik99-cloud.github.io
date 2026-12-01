@@ -3,20 +3,20 @@
 ## 1. Выложить на GitHub Pages (бесплатно)
 
 1. Зарегистрируйтесь на github.com.
-2. Создайте **публичный** репозиторий с именем `natasausik99.github.io`. Имя должно быть именно таким, тогда приложение будет по адресу `https://natasausik99.github.io/` (это нужно для Google Play).
+2. Создайте **публичный** репозиторий с именем `natasausik99-cloud.github.io`. Имя должно быть именно таким, тогда приложение будет по адресу `https://natasausik99-cloud.github.io/` (это нужно для Google Play).
 3. Загрузите в репозиторий всё содержимое этого архива, включая папку `.github/workflows`. Если веб-интерфейс не принимает скрытую папку, создайте файл через «Add file → Create new file», введите путь `.github/workflows/pages.yml` и вставьте содержимое. Через командную строку:
    ```
    git init -b main
    git add .
    git commit -m "scanner"
-   git remote add origin https://github.com/natasausik99/natasausik99.github.io.git
+   git remote add origin https://github.com/natasausik99-cloud/natasausik99-cloud.github.io.git
    git push -u origin main
    ```
 4. В репозитории откройте **Settings → Pages → Source: GitHub Actions**.
 5. На вкладке **Actions** дождитесь зелёной галочки (2-4 минуты). Сборка сама скачает библиотеки и языковые модули распознавания и опубликует сайт.
-6. Откройте `https://natasausik99.github.io/` на телефоне в Chrome и выберите «Установить приложение». После первой загрузки всё работает без интернета.
+6. Откройте `https://natasausik99-cloud.github.io/` на телефоне в Chrome и выберите «Установить приложение». После первой загрузки всё работает без интернета.
 
-Почта natasausik99@gmail.com уже указана на странице политики конфиденциальности `https://natasausik99.github.io/privacy.html`.
+Почта natasausik99@gmail.com уже указана на странице политики конфиденциальности `https://natasausik99-cloud.github.io/privacy.html`.
 
 ## 2. Упаковать для Google Play
 

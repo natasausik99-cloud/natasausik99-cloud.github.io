@@ -36,7 +36,7 @@ fs.writeFileSync(path.join(D,'.nojekyll'),'');
 const wk=path.join(__dirname,'.well-known');
 if(fs.existsSync(wk)){fs.mkdirSync(path.join(D,'.well-known'),{recursive:true});for(const f of fs.readdirSync(wk))fs.copyFileSync(path.join(wk,f),path.join(D,'.well-known',f))}
 const files=walk(D).map(f=>path.relative(D,f).split(path.sep).join('/'));
-fs.writeFileSync(path.join(D,'sw.js'),`const C='scan-v1',F=${JSON.stringify(['./',...files])};
+fs.writeFileSync(path.join(D,'sw.js'),`const C='scan-v2',F=${JSON.stringify(['./',...files])};
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(clients.claim()));
 self.addEventListener('fetch',e=>e.respondWith(caches.match(e.request,{ignoreSearch:true}).then(r=>r||fetch(e.request))));`);
