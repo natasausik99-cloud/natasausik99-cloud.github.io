@@ -170,8 +170,9 @@ async function dbset(k,v){const d=await DB;if(!d)return;return new Promise(r=>{t
 const persist=()=>dbset('docs',docs.map(d=>({id:d.id,name:d.name,date:d.date,pages:d.pages.map(p=>({orig:p.orig,q:p.q,view:p.view,f:p.f,txt:p.txt||''}))})));
 
 /* изображения */
-async function norm(src){const im=await loadImg(src),s=Math.min(1,2400/Math.max(im.width,im.height)),c=cv(im.width*s|0,im.height*s|0);c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.92)}
+async function norm(src){const im=await loadImg(src),s=Math.min(1,3200/Math.max(im.width,im.height)),c=cv(im.width*s|0,im.height*s|0);c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.92)}
 async function applyF(src,f){
+  if(f==='orig')return src;
   const im=await loadImg(src),c=cv(im.width,im.height),x=c.getContext('2d');x.drawImage(im,0,0);
   if(f!=='orig'){const d=x.getImageData(0,0,c.width,c.height),p=d.data;
     for(let i=0;i<p.length;i+=4){let g=.299*p[i]+.587*p[i+1]+.114*p[i+2];
@@ -238,8 +239,14 @@ const keep=()=>{ed.date=Date.now();if(!docs.includes(ed))docs.unshift(ed);persis
 function stopCam(){camOn=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
 
 /* поиск границ листа */
-function otsu(g,n){const h=new Array(256).fill(0);for(let i=0;i<n;i++)h[g[i]]++;let s=0;for(let i=0;i<256;i++)s+=i*h[i];let wb=0,sb=0,m=0,t=127;
-  for(let i=0;i<256;i++){wb+=h[i];if(!wb)continue;const wf=n-wb;if(!wf)break;sb+=i*h[i];const d=sb/wb-(s-sb)/wf,v=wb*wf*d*d;if(v>m){m=v;t=i}}return t}
+const polyA=q=>q.reduce((s,p,i)=>{const o=q[(i+1)%4];return s+p[0]*o[1]-o[0]*p[1]},0)/2;
+function hist(g,n){const h=new Array(256).fill(0);for(let i=0;i<n;i++)h[g[i]]++;return h}
+function otsuR(h,lo){let n=0,s=0;for(let i=lo;i<256;i++){n+=h[i];s+=i*h[i]}if(n<50)return lo;let wb=0,sb=0,m=0,t=lo;
+  for(let i=lo;i<256;i++){wb+=h[i];if(!wb)continue;const wf=n-wb;if(!wf)break;sb+=i*h[i];const d=sb/wb-(s-sb)/wf,v=wb*wf*d*d;if(v>m){m=v;t=i}}return t}
+function morph(m,W,H,r,er){const t=new Uint8Array(W*H),o=new Uint8Array(W*H);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){let v=er?1:0;for(let k=-r;k<=r;k++){const xx=x+k,a=xx<0||xx>=W?0:m[y*W+xx];if(er){if(!a){v=0;break}}else if(a){v=1;break}}t[y*W+x]=v}
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){let v=er?1:0;for(let k=-r;k<=r;k++){const yy=y+k,a=yy<0||yy>=H?0:t[yy*W+x];if(er){if(!a){v=0;break}}else if(a){v=1;break}}o[y*W+x]=v}
+  return o}
 function bigComp(m,W,H){const seen=new Uint8Array(W*H),st=new Int32Array(W*H);let best=null,ba=0;
   for(let s=0;s<W*H;s++){if(!m[s]||seen[s])continue;let sp=0;const list=[];st[sp++]=s;seen[s]=1;
     while(sp){const p=st[--sp];list.push(p);const x=p%W,y=(p/W)|0;
@@ -261,13 +268,86 @@ function hq(Hh){let bt=0,ba=1e18;
   const f=k=>{let b=null,bv=-1e18;for(const p of Hh){const v=k(p[0]*c+p[1]*s,-p[0]*s+p[1]*c);if(v>bv){bv=v;b=p}}return b};
   return[f((u,v)=>-(u+v)),f((u,v)=>u-v),f((u,v)=>u+v),f((u,v)=>v-u)]}
 function ordQ(q){const s=q.map(p=>p[0]+p[1]),d=q.map(p=>p[0]-p[1]);return[q[s.indexOf(Math.min(...s))],q[d.indexOf(Math.max(...d))],q[s.indexOf(Math.max(...s))],q[d.indexOf(Math.min(...d))]]}
-function detect(d,W,H){const n=W*H,g=new Uint8Array(n);for(let i=0;i<n;i++)g[i]=(d[i*4]*77+d[i*4+1]*150+d[i*4+2]*29)>>8;
-  const t=otsu(g,n);let b=null;
-  for(const pol of[1,0]){const m=new Uint8Array(n);for(let i=0;i<n;i++)m[i]=(g[i]>t)===(pol===1)?1:0;const r=bigComp(m,W,H),fr=r.area/n;if(fr>.15&&fr<.93){b=r;break}}
-  if(!b)return null;const q=ordQ(hq(hull(b.pts,W)));
-  const ar=Math.abs((q[0][0]*q[1][1]-q[1][0]*q[0][1]+q[1][0]*q[2][1]-q[2][0]*q[1][1]+q[2][0]*q[3][1]-q[3][0]*q[2][1]+q[3][0]*q[0][1]-q[0][0]*q[3][1])/2);
-  const f=q.map(p=>[p[0]/W,p[1]/H]);return ar<n*.15||f.every(p=>(p[0]<.03||p[0]>.97)&&(p[1]<.03||p[1]>.97))?null:f}
-async function autoQ(src){const im=await loadImg(src),W=320,H=Math.round(320*im.height/im.width),c=cv(W,H),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,W,H);return detect(x.getImageData(0,0,W,H).data,W,H)}
+function segDetect(d,W,H,strict){
+  const n=W*H,gm=new Uint8Array(n),gl=new Uint8Array(n);
+  for(let i=0;i<n;i++){const r=d[i*4],g=d[i*4+1],b=d[i*4+2];gm[i]=Math.min(r,g,b);gl[i]=(r*77+g*150+b*29)>>8}
+  const rr=Math.max(1,Math.round(W/150));let best=null;
+  for(const g of[gm,gl]){const h=hist(g,n),t1=otsuR(h,0),t2=otsuR(h,t1+1);
+    for(const t of[t1,t2]){
+      const m=new Uint8Array(n);for(let i=0;i<n;i++)m[i]=g[i]>t?1:0;
+      const r=bigComp(morph(morph(m,W,H,rr,1),W,H,rr,0),W,H);if(!r.pts)continue;
+      const fr=r.area/n;if(fr<.12||fr>.92)continue;
+      const q=ordQ(hq(hull(r.pts,W))),fill=r.area/Math.abs(polyA(q));if(!(fill>.7))continue;
+      const f=q.map(p=>[p[0]/W,p[1]/H]);
+      if(f.every(p=>(p[0]<.03||p[0]>.97)&&(p[1]<.03||p[1]>.97)))continue;
+      if(strict&&f.some(p=>p[0]<.01||p[0]>.99||p[1]<.01||p[1]>.99))continue;
+      const sc=Math.min(fill,1)+.2*Math.min(1,fr/.3);if(!best||sc>best.sc)best={sc,f}}}
+  return best?best.f:null}
+function gradMap(d,W,H){const G=new Float32Array(W*H),s=W*4;
+  for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){let best=0;const i=(y*W+x)*4;
+    for(let c=0;c<3;c++){const o=i+c,gx=d[o-s+4]+2*d[o+4]+d[o+s+4]-d[o-s-4]-2*d[o-4]-d[o+s-4],gy=d[o+s-4]+2*d[o+s]+d[o+s+4]-d[o-s-4]-2*d[o-s]-d[o-s+4],m=gx*gx+gy*gy;if(m>best)best=m}
+    G[y*W+x]=Math.sqrt(best)/4}
+  return G}
+function houghQuad(d,W,H,strict){
+  const G=gradMap(d,W,H),n=W*H,hs=new Uint32Array(256);
+  for(let i=0;i<n;i++)hs[Math.min(255,G[i]|0)]++;
+  let acc=0,thr=20;for(let v=255;v>=0;v--){acc+=hs[v];if(acc>n*.07){thr=Math.max(20,v);break}}
+  const dg=Math.ceil(Math.hypot(W,H)),RW=2*dg+1,A=new Float32Array(180*RW),cs=[],sn=[];
+  for(let t=0;t<180;t++){cs.push(Math.cos(t*Math.PI/180));sn.push(Math.sin(t*Math.PI/180))}
+  for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const g=G[y*W+x];if(g<thr)continue;for(let t=0;t<180;t++)A[t*RW+Math.round(x*cs[t]+y*sn[t])+dg]+=g}
+  const idx=[];for(let i=0;i<A.length;i++)if(A[i]>0)idx.push(i);idx.sort((a,b)=>A[b]-A[a]);
+  const ld=(a,b)=>{let dt=Math.abs(a.t-b.t),dr=Math.abs(a.r-b.r);if(dt>90){dt=180-dt;dr=Math.abs(a.r+b.r)}return dt<=8&&dr<=10};
+  const Ls=[];for(const i of idx){const l={t:(i/RW)|0,r:i%RW-dg};if(Ls.some(k=>ld(k,l)))continue;Ls.push(l);if(Ls.length>=14)break}
+  const tm=(a,b)=>{const dt=Math.abs(a.t-b.t);return Math.min(dt,180-dt)};
+  const X=(a,b)=>{const den=cs[a.t]*sn[b.t]-sn[a.t]*cs[b.t];if(Math.abs(den)<.05)return null;return[(a.r*sn[b.t]-sn[a.t]*b.r)/den,(cs[a.t]*b.r-a.r*cs[b.t])/den]};
+  const sup=(p,q)=>{const L=Math.hypot(q[0]-p[0],q[1]-p[1]);if(L<8)return 0;const ux=(q[0]-p[0])/L,uy=(q[1]-p[1])/L;let h=0;
+    for(let k=0;k<24;k++){const t=.05+.9*k/23,x=p[0]+(q[0]-p[0])*t,y=p[1]+(q[1]-p[1])*t;let ok=false;
+      for(let o=-2;o<=2&&!ok;o++){const xx=Math.round(x-uy*o),yy=Math.round(y+ux*o);if(xx>0&&yy>0&&xx<W-1&&yy<H-1&&G[yy*W+xx]>=thr*.8)ok=true}if(ok)h++}
+    return h/24};
+  let best=null;const N=Ls.length;
+  for(let a=0;a<N;a++)for(let b=a+1;b<N;b++)for(let c=b+1;c<N;c++)for(let e=c+1;e<N;e++){
+    const L4=[Ls[a],Ls[b],Ls[c],Ls[e]];
+    for(const[i1,i2,i3,i4]of[[0,1,2,3],[0,2,1,3],[0,3,1,2]]){
+      const A1=L4[i1],B1=L4[i2],C1=L4[i3],D1=L4[i4];
+      if(tm(A1,B1)>28||tm(C1,D1)>28||tm(A1,C1)<50||tm(A1,D1)<50||tm(B1,C1)<50)continue;
+      const P=[X(A1,C1),X(A1,D1),X(B1,D1),X(B1,C1)];if(P.some(p=>!p))continue;
+      if(P.some(p=>p[0]<-.05*W||p[0]>1.05*W||p[1]<-.05*H||p[1]>1.05*H))continue;
+      const ar=Math.abs(polyA(P))/n;if(ar<.12||ar>.92)continue;
+      let sg=0,cx=true;for(let i=0;i<4;i++){const a1=P[i],b1=P[(i+1)%4],c1=P[(i+2)%4],z=(b1[0]-a1[0])*(c1[1]-b1[1])-(b1[1]-a1[1])*(c1[0]-b1[0]);if(i===0)sg=Math.sign(z);else if(Math.sign(z)!==sg)cx=false}
+      if(!cx)continue;
+      if(strict&&P.some(p=>p[0]<.01*W||p[0]>.99*W||p[1]<.01*H||p[1]>.99*H))continue;
+      const s=[0,1,2,3].map(i=>sup(P[i],P[(i+1)%4])),m=Math.min(...s),av=(s[0]+s[1]+s[2]+s[3])/4,sc=(av*.6+m*.4)*(.5+ar);
+      if(av>=.55&&m>=.3&&(!best||sc>best.sc))best={sc,P}}}
+  if(!best)return null;
+  return ordQ(best.P).map(p=>[Math.min(1,Math.max(0,p[0]/W)),Math.min(1,Math.max(0,p[1]/H))])}
+const detect=(d,W,H,strict)=>houghQuad(d,W,H,strict)||segDetect(d,W,H,strict);
+function refine(d,W,H,qf){
+  const g=new Uint8Array(W*H);for(let i=0;i<W*H;i++)g[i]=Math.min(d[i*4],d[i*4+1],d[i*4+2]);
+  const P=qf.map(p=>[p[0]*W,p[1]*H]),cx=P.reduce((s,p)=>s+p[0],0)/4,cy=P.reduce((s,p)=>s+p[1],0)/4,S=Math.max(6,Math.round(Math.max(W,H)*.012));
+  const at=(x,y)=>g[Math.min(H-1,Math.max(0,Math.round(y)))*W+Math.min(W-1,Math.max(0,Math.round(x)))],L=[];
+  for(let e=0;e<4;e++){
+    const a=P[e],b=P[(e+1)%4],len=Math.hypot(b[0]-a[0],b[1]-a[1]),ux=(b[0]-a[0])/len,uy=(b[1]-a[1])/len;let nx=uy,ny=-ux;
+    if(nx*((a[0]+b[0])/2-cx)+ny*((a[1]+b[1])/2-cy)<0){nx=-nx;ny=-ny}
+    let pts=[];
+    for(let k=0;k<30;k++){const t=len*(.08+.84*k/29),px=a[0]+ux*t,py=a[1]+uy*t;let bo=0,bv=0;
+      for(let o=-S;o<=S;o++){const v=Math.abs(at(px+nx*(o+2),py+ny*(o+2))-at(px+nx*(o-2),py+ny*(o-2)));if(v>bv){bv=v;bo=o}}
+      if(bv>=25)pts.push([t,bo])}
+    let m=0,c0=0,ok=pts.length>=8;
+    for(let it=0;it<3&&ok;it++){const n=pts.length;let st=0,so=0,stt=0,sto=0;for(const[t,o]of pts){st+=t;so+=o;stt+=t*t;sto+=t*o}
+      const den=n*stt-st*st;if(Math.abs(den)<1e-6){ok=false;break}m=(n*sto-st*so)/den;c0=(so-m*st)/n;
+      const keep=pts.filter(z=>Math.abs(z[1]-(m*z[0]+c0))<2.5);if(keep.length<8){if(it===0)ok=false;break}pts=keep}
+    if(!ok){m=0;c0=0}
+    L.push([a[0]+nx*c0,a[1]+ny*c0,ux+nx*m,uy+ny*m])}
+  const I=(l1,l2)=>{const den=l1[2]*l2[3]-l1[3]*l2[2];if(Math.abs(den)<1e-9)return null;const t=((l2[0]-l1[0])*l2[3]-(l2[1]-l1[1])*l2[2])/den;return[l1[0]+l1[2]*t,l1[1]+l1[3]*t]};
+  const R=[I(L[3],L[0]),I(L[0],L[1]),I(L[1],L[2]),I(L[2],L[3])];
+  if(R.some((p,i)=>!p||Math.hypot(p[0]-P[i][0],p[1]-P[i][1])>Math.max(W,H)*.04))return qf;
+  return R.map(p=>[Math.min(1,Math.max(0,p[0]/W)),Math.min(1,Math.max(0,p[1]/H))])}
+async function findDocImg(src,strict){
+  const im=await loadImg(src),s=Math.min(1,1400/Math.max(im.width,im.height)),W=im.width*s|0,H=im.height*s|0,c=cv(W,H),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,W,H);
+  const k2=360/Math.max(W,H),cw=Math.round(W*k2),ch=Math.round(H*k2),c2=cv(cw,ch),x2=c2.getContext('2d',{willReadFrequently:true});x2.drawImage(c,0,0,cw,ch);
+  const q=detect(x2.getImageData(0,0,cw,ch).data,cw,ch,strict);if(!q)return null;
+  return refine(x.getImageData(0,0,W,H).data,W,H,q)}
+const autoQ=src=>findDocImg(src,false);
 const lapVar=(g,W,x0,y0,x1,y1)=>{let n=0,s=0,s2=0;for(let y=y0+1;y<y1-1;y++)for(let x=x0+1;x<x1-1;x++){const i=y*W+x,l=4*g[i]-g[i-1]-g[i+1]-g[i-W]-g[i+W];s+=l;s2+=l*l;n++}return n?s2/n-(s/n)**2:0};
 
 /* выравнивание перспективы */
@@ -279,13 +359,16 @@ async function warp(src,q){
   if(q.every((a,i)=>a[0]===(i%3?1:0)&&a[1]===(i<2?0:1)))return src;
   const im=await loadImg(src),sw=im.width,sh=im.height,sc=cv(sw,sh),sx=sc.getContext('2d');sx.drawImage(im,0,0);const sd=sx.getImageData(0,0,sw,sh).data;
   const Q=q.map(a=>[a[0]*sw,a[1]*sh]),d=(a,b)=>Math.hypot(Q[a][0]-Q[b][0],Q[a][1]-Q[b][1]);
-  let W=Math.max(d(0,1),d(3,2)),H=Math.max(d(0,3),d(1,2));const k=Math.min(1,2400/Math.max(W,H));W=Math.max(50,W*k|0);H=Math.max(50,H*k|0);
+  let W=Math.max(d(0,1),d(3,2)),H=Math.max(d(0,3),d(1,2));
+  {const Lg=Math.max(W,H),Sm=Math.min(W,H),r=Lg/Sm,c=[1.4142,1.2941].reduce((a,b)=>Math.abs(b-r)<Math.abs(a-r)?b:a);if(Math.abs(c-r)/c<.08){if(W>=H)H=W/c;else W=H/c}}
+  const k=Math.min(1,3200/Math.max(W,H));W=Math.max(50,W*k|0);H=Math.max(50,H*k|0);
   const h=solveH([[0,0],[W,0],[W,H],[0,H]],Q),out=cv(W,H),ox=out.getContext('2d'),O=ox.createImageData(W,H),od=O.data;
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const w=h[6]*x+h[7]*y+1,u=(h[0]*x+h[1]*y+h[2])/w,v=(h[3]*x+h[4]*y+h[5])/w,x0=Math.floor(u),y0=Math.floor(v),o=(y*W+x)*4;
     od[o+3]=255;if(x0<0||y0<0||x0>=sw-1||y0>=sh-1){od[o]=od[o+1]=od[o+2]=255;continue}
     const fx=u-x0,fy=v-y0,i=(y0*sw+x0)*4,j=i+4,k2=i+sw*4,l=k2+4;
     for(let c=0;c<3;c++)od[o+c]=(sd[i+c]*(1-fx)+sd[j+c]*fx)*(1-fy)+(sd[k2+c]*(1-fx)+sd[l+c]*fx)*fy}
-  ox.putImageData(O,0,0);return out.toDataURL('image/jpeg',.92)}
+  {const cp=new Uint8ClampedArray(od);for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const o=(y*W+x)*4;for(let c=0;c<3;c++){const v=cp[o+c];od[o+c]=v+.6*(v-(cp[o-4+c]+cp[o+4+c]+cp[o-W*4+c]+cp[o+W*4+c])/4)}}}
+  ox.putImageData(O,0,0);return out.toDataURL('image/jpeg',.93)}
 async function build(p){p.src=await warp(p.orig,p.q);p.view=await applyF(p.src,p.f)}
 async function ensure(p){if(!p.src)p.src=await warp(p.orig,p.q)}
 async function bake(p,s){p.orig=s;p.src=s;p.q=FULLQ();p.view=await applyF(s,p.f);renderEd()}
@@ -296,8 +379,12 @@ function click(){try{if(!AC)return;const n=AC.createBuffer(1,AC.sampleRate*.12|0
 function flash(){const f=$('flash');f.style.transition='none';f.style.opacity=.85;requestAnimationFrame(()=>requestAnimationFrame(()=>{f.style.transition='opacity .35s';f.style.opacity=0}))}
 async function capture(q){
   click();flash();navigator.vibrate&&navigator.vibrate(40);
-  const v=$('vid'),k=Math.min(1,2400/Math.max(v.videoWidth,v.videoHeight)),c=cv(v.videoWidth*k|0,v.videoHeight*k|0);c.getContext('2d').drawImage(v,0,0,c.width,c.height);
-  const p=mkPage(c.toDataURL('image/jpeg',.92),q);await build(p);ed.pages.push(p);keep();cstrip();updCnt()}
+  let url=null,fromVideo=false;
+  try{const tr=stream&&stream.getVideoTracks()[0];
+    if(tr&&window.ImageCapture){const blob=await Promise.race([new ImageCapture(tr).takePhoto(),new Promise((_,j)=>setTimeout(j,3000))]);url=await norm(await readF(blob))}}catch(e){}
+  if(!url){fromVideo=true;const v=$('vid'),k=Math.min(1,3200/Math.max(v.videoWidth,v.videoHeight)),c=cv(v.videoWidth*k|0,v.videoHeight*k|0);c.getContext('2d').drawImage(v,0,0,c.width,c.height);url=c.toDataURL('image/jpeg',.95)}
+  const q2=(await findDocImg(url,false))||(fromVideo?q:null);
+  const p=mkPage(url,q2);await build(p);ed.pages.push(p);keep();cstrip();updCnt()}
 function strip(el,tap,isEd){el.innerHTML='';
   ed.pages.forEach((p,i)=>{const d=document.createElement('div');d.className='th'+(isEd&&i===pi?' on':'')+(sel.has(i)?' sl':'');
     d.innerHTML='<img alt=""><b>'+(i+1)+'</b><button aria-label="Удалить страницу">×</button>';d.firstChild.src=p.view;d.onclick=()=>tap(i);
@@ -320,8 +407,8 @@ function camLoop(){
   const step=async()=>{
     if(!camOn)return;
     try{if(v.videoWidth&&!busy){
-      dc.height=Math.round(240*v.videoHeight/v.videoWidth);dx.drawImage(v,0,0,dc.width,dc.height);
-      const q=detect(dx.getImageData(0,0,dc.width,dc.height).data,dc.width,dc.height);lastQ=q;
+      {const k=176/Math.max(v.videoWidth,v.videoHeight);dc.width=Math.round(v.videoWidth*k);dc.height=Math.round(v.videoHeight*k)}dx.drawImage(v,0,0,dc.width,dc.height);
+      const q=detect(dx.getImageData(0,0,dc.width,dc.height).data,dc.width,dc.height,true);lastQ=q;
       tx.drawImage(v,0,0,24,18);const td=tx.getImageData(0,0,24,18).data;let mad=0;if(thumb){for(let i=0;i<td.length;i+=4)mad+=Math.abs(td[i]-thumb[i]);mad/=432}
       if(q)lost=0;else lost++;
       if(!armed&&Date.now()-capT>1200&&(lost>5||mad>16)){armed=true;stab=0;maxS=0}
