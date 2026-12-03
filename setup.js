@@ -4,13 +4,13 @@ const {execSync}=require('child_process'),fs=require('fs'),path=require('path');
 const W=path.join(__dirname,'work'),D=path.join(__dirname,'dist'),L=path.join(D,'lib');
 fs.mkdirSync(path.join(L,'lang'),{recursive:true});fs.mkdirSync(W,{recursive:true});
 fs.writeFileSync(path.join(W,'package.json'),'{"name":"w","private":true}');
-execSync('npm i tesseract.js@5.1.1 @tesseract.js-data/rus @tesseract.js-data/eng jspdf@2.5.1 pdfjs-dist@3.11.174 mammoth@1.6.0 xlsx@0.18.5 jsqr@1.4.0',{cwd:W,stdio:'inherit'});
+execSync('npm i tesseract.js@5.1.1 @tesseract.js-data/rus @tesseract.js-data/eng jspdf@2.5.1 pdfjs-dist@3.11.174 mammoth@1.6.0 xlsx@0.18.5 jsqr@1.4.0 pdf-lib@1.17.1',{cwd:W,stdio:'inherit'});
 const nm=p=>path.join(W,'node_modules',p),cp=(a,b)=>fs.copyFileSync(nm(a),path.join(L,b));
 const walk=(d,o=[])=>{for(const f of fs.readdirSync(d)){const p=path.join(d,f);fs.statSync(p).isDirectory()?walk(p,o):o.push(p)}return o};
 cp('tesseract.js/dist/tesseract.min.js','tesseract.min.js');cp('tesseract.js/dist/worker.min.js','worker.min.js');
 cp('jspdf/dist/jspdf.umd.min.js','jspdf.umd.min.js');
 cp('pdfjs-dist/build/pdf.min.js','pdf.min.js');cp('pdfjs-dist/build/pdf.worker.min.js','pdf.worker.min.js');
-cp('mammoth/mammoth.browser.min.js','mammoth.browser.min.js');cp('xlsx/dist/xlsx.full.min.js','xlsx.full.min.js');cp('jsqr/dist/jsQR.js','jsQR.min.js');
+cp('mammoth/mammoth.browser.min.js','mammoth.browser.min.js');cp('xlsx/dist/xlsx.full.min.js','xlsx.full.min.js');cp('jsqr/dist/jsQR.js','jsQR.min.js');cp('pdf-lib/dist/pdf-lib.min.js','pdf-lib.min.js');
 for(const f of fs.readdirSync(nm('tesseract.js-core')))if(/^tesseract-core.*\.(js|wasm)$/.test(f))cp('tesseract.js-core/'+f,f);
 for(const l of ['rus','eng']){ // берём самую точную модель, какая есть в пакете
   const a=walk(nm('@tesseract.js-data/'+l)).filter(f=>f.endsWith('.traineddata.gz'));
