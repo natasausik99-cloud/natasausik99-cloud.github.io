@@ -31,7 +31,10 @@ function png(n){ // PNG-иконка без внешних библиотек
   const ih=Buffer.alloc(13);ih.writeUInt32BE(n,0);ih.writeUInt32BE(n,4);ih[8]=8;ih[9]=6;
   return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),ch('IHDR',ih),ch('IDAT',zl.deflateSync(raw)),ch('IEND',Buffer.alloc(0))])}
 ['icon-192.png','icon-512.png','icon-192-maskable.png','icon-512-maskable.png'].forEach(f=>fs.copyFileSync(path.join(__dirname,'icons',f),path.join(D,f)));
-fs.writeFileSync(path.join(D,'manifest.json'),JSON.stringify({id:'./',name:'PDF Scanner offline',short_name:'PDF Scanner',lang:'ru',start_url:'./index.html',scope:'./',display:'standalone',orientation:'portrait',background_color:'#f3f6f7',theme_color:'#19bcaa',categories:['productivity','business'],icons:[192,512].flatMap(n=>['any','maskable'].map(p=>({src:p==='any'?`icon-${n}.png`:`icon-${n}-maskable.png`,sizes:`${n}x${n}`,type:'image/png',purpose:p})))}));
+const ACC=['application/pdf','image/*','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.ms-excel','text/csv','text/plain','text/markdown','text/html','application/json','application/xml','application/rtf','.pdf','.docx','.xlsx','.xls','.csv','.txt','.md','.json','.xml','.html','.rtf'];
+const SHARE={action:'./share-target',method:'POST',enctype:'multipart/form-data',params:{files:[{name:'files',accept:ACC}]}};
+const FH=[{action:'./index.html',name:'PDF Scanner offline',accept:{'application/pdf':['.pdf'],'image/*':['.jpg','.jpeg','.png','.webp','.gif','.bmp'],'application/vnd.openxmlformats-officedocument.wordprocessingml.document':['.docx'],'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':['.xlsx'],'application/vnd.ms-excel':['.xls'],'text/csv':['.csv'],'text/plain':['.txt','.md'],'text/html':['.html'],'application/json':['.json'],'application/xml':['.xml'],'application/rtf':['.rtf']}}];
+fs.writeFileSync(path.join(D,'manifest.json'),JSON.stringify({id:'./',name:'PDF Scanner offline',short_name:'PDF Scanner',lang:'ru',start_url:'./index.html',scope:'./',display:'standalone',orientation:'portrait',background_color:'#f3f6f7',theme_color:'#19bcaa',categories:['productivity','business'],share_target:SHARE,file_handlers:FH,icons:[192,512].flatMap(n=>['any','maskable'].map(p=>({src:p==='any'?`icon-${n}.png`:`icon-${n}-maskable.png`,sizes:`${n}x${n}`,type:'image/png',purpose:p})))}));
 fs.writeFileSync(path.join(D,'privacy.html'),`<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Политика конфиденциальности</title></head><body style="font:16px/1.5 system-ui;max-width:720px;margin:auto;padding:16px"><h1>Политика конфиденциальности: PDF Scanner offline</h1><p>Приложение не собирает и не передаёт ваши данные на серверы. Фото, документы, подписи и распознанный текст обрабатываются и хранятся только на вашем устройстве.</p><p>Камера используется только для сканирования документов. Читаются только те файлы, которые вы выбрали сами. Рекламы и аналитики в приложении нет.</p><p>Когда вы нажимаете «Поделиться», файл передаётся приложению, которое вы выбрали сами, например мессенджеру или Google Диску. Дальше действуют правила этого приложения.</p><p>Контакт для вопросов: <b>natasausik99@gmail.com</b></p></body></html>`);
 fs.writeFileSync(path.join(D,'.nojekyll'),'');
 const wk=path.join(__dirname,'.well-known');
@@ -41,7 +44,13 @@ fs.writeFileSync(path.join(D,'sw.js'),`const C='scan-${BUILD}',F=${JSON.stringif
 self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(C),cs=await self.clients.matchAll({includeUncontrolled:true});let i=0;
 for(const u of F){await c.add(new Request(u,{cache:'no-cache'}));i++;cs.forEach(x=>x.postMessage({t:'dl',i:i,n:F.length,u:u}))}
 self.skipWaiting()})()));
-self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
-self.addEventListener('fetch',e=>{const p=new URL(e.request.url).pathname;if(p.endsWith('/version.json')||p.endsWith('/sw.js'))return;e.respondWith(caches.match(e.request,{ignoreSearch:true}).then(r=>r||fetch(e.request)))});`);
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C&&x!=='shared').map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
+self.addEventListener('fetch',e=>{const q=e.request,p=new URL(q.url).pathname;
+if(q.method==='POST'&&p.endsWith('/share-target')){e.respondWith((async()=>{const fd=await q.formData(),fs=fd.getAll('files'),c=await caches.open('shared');
+for(const k of await c.keys())await c.delete(k);
+let i=0;for(const f of fs){if(!f||!f.name)continue;await c.put('/shared-'+i,new Response(f,{headers:{'Content-Type':f.type||'application/octet-stream','X-Name':encodeURIComponent(f.name)}}));i++}
+return Response.redirect(new URL('./index.html?shared='+i,self.registration.scope).href,303)})());return}
+if(p.endsWith('/version.json')||p.endsWith('/sw.js'))return;
+e.respondWith(caches.match(q,{ignoreSearch:true}).then(r=>r||fetch(q)))});`);
 fs.writeFileSync(path.join(D,'version.json'),JSON.stringify({build:BUILD,date:new Date().toISOString().slice(0,16).replace('T',' ')+' UTC',files:files.filter(f=>f!=='.nojekyll')}));
 console.log('Готово: папка dist/. Загрузите её на https-хостинг один раз и откройте на телефоне.');
