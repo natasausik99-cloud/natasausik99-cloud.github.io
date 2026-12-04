@@ -92,6 +92,7 @@ main.set{display:flex;flex-direction:column;gap:10px;padding-bottom:14px}#ulog{b
   <main id="settings" class="set" hidden>
     <div class="srow"><span>Тема оформления</span><button class="done" id="sth">Сменить</button></div>
     <div class="srow"><span>Автоснимок камеры</span><button class="done" id="sau">Включён</button></div>
+    <div class="srow"><span>Пропорции листа</span><button class="done" id="srt">A4</button></div>
     <div class="srow"><span>Версия</span><span id="sver" style="color:var(--mu);text-align:right"></span></div>
     <div style="flex:1"></div>
     <div id="ulog" aria-live="polite"></div>
@@ -191,7 +192,7 @@ main.set{display:flex;flex-direction:column;gap:10px;padding-bottom:14px}#ulog{b
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 <script>
 const $=i=>document.getElementById(i);
-let docs=[],ed=null,pi=0,stream=null,sig=null,folders=[],curFolder='*';
+let docs=[],ed=null,pi=0,stream=null,sig=null,folders=[],curFolder='*',ratioMode='a4';
 const toast=m=>{const t=$('toast');t.textContent=m;t.style.opacity=1;clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.opacity=0,2800)};
 const show=s=>['home','cam','ed','qr','pdf'].forEach(x=>$(x).hidden=x!==s);
 const loadImg=s=>new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=s});
@@ -367,18 +368,22 @@ function segDetect(d,W,H,strict){
       if(strict&&f.some(p=>p[0]<.01||p[0]>.99||p[1]<.01||p[1]>.99))continue;
       const sc=Math.min(fill,1)+.2*Math.min(1,fr/.3);if(!best||sc>best.sc)best={sc,f}}}
   return best?best.f:null}
-function gradMap(d,W,H){const G=new Float32Array(W*H),s=W*4;
+function blur3(d,W,H){const t=new Float32Array(W*H*4),o=new Uint8ClampedArray(W*H*4);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++)for(let c=0;c<3;c++){const i=(y*W+x)*4+c,l=x>0?i-4:i,r=x<W-1?i+4:i;t[i]=(d[l]+2*d[i]+d[r])/4}
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++)for(let c=0;c<3;c++){const i=(y*W+x)*4+c,u=y>0?i-W*4:i,n=y<H-1?i+W*4:i;o[i]=(t[u]+2*t[i]+t[n])/4}
+  return o}
+function gradMap(d0,W,H,pre){const d=pre?blur3(d0,W,H):d0;const G=new Float32Array(W*H),s=W*4;
   for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){let best=0;const i=(y*W+x)*4;
     for(let c=0;c<3;c++){const o=i+c,gx=d[o-s+4]+2*d[o+4]+d[o+s+4]-d[o-s-4]-2*d[o-4]-d[o+s-4],gy=d[o+s-4]+2*d[o+s]+d[o+s+4]-d[o-s-4]-2*d[o-s]-d[o-s+4],m=gx*gx+gy*gy;if(m>best)best=m}
     G[y*W+x]=Math.sqrt(best)/4}
   return G}
 function houghQuad(d,W,H,strict){
-  const G=gradMap(d,W,H),n=W*H,hs=new Uint32Array(256);
+  const live=Math.max(W,H)<=200,G=gradMap(d,W,H,!live),n=W*H,hs=new Uint32Array(256);
   for(let i=0;i<n;i++)hs[Math.min(255,G[i]|0)]++;
-  let acc=0,thr=20;for(let v=255;v>=0;v--){acc+=hs[v];if(acc>n*.07){thr=Math.max(20,v);break}}
+  let acc=0,thr=live?20:6;for(let v=255;v>=0;v--){acc+=hs[v];if(acc>n*.12){thr=Math.max(live?20:6,v);break}}
   const dg=Math.ceil(Math.hypot(W,H)),RW=2*dg+1,A=new Float32Array(180*RW),cs=[],sn=[];
   for(let t=0;t<180;t++){cs.push(Math.cos(t*Math.PI/180));sn.push(Math.sin(t*Math.PI/180))}
-  for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const g=G[y*W+x];if(g<thr)continue;for(let t=0;t<180;t++)A[t*RW+Math.round(x*cs[t]+y*sn[t])+dg]+=g}
+  for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const g=G[y*W+x];if(g<thr)continue;for(let t=0;t<180;t++)A[t*RW+Math.round(x*cs[t]+y*sn[t])+dg]+=1}
   const idx=[];for(let i=0;i<A.length;i++)if(A[i]>0)idx.push(i);idx.sort((a,b)=>A[b]-A[a]);
   const ld=(a,b)=>{let dt=Math.abs(a.t-b.t),dr=Math.abs(a.r-b.r);if(dt>90){dt=180-dt;dr=Math.abs(a.r+b.r)}return dt<=8&&dr<=10};
   const Ls=[];for(const i of idx){const l={t:(i/RW)|0,r:i%RW-dg};if(Ls.some(k=>ld(k,l)))continue;Ls.push(l);if(Ls.length>=14)break}
@@ -386,7 +391,7 @@ function houghQuad(d,W,H,strict){
   const X=(a,b)=>{const den=cs[a.t]*sn[b.t]-sn[a.t]*cs[b.t];if(Math.abs(den)<.05)return null;return[(a.r*sn[b.t]-sn[a.t]*b.r)/den,(cs[a.t]*b.r-a.r*cs[b.t])/den]};
   const sup=(p,q)=>{const L=Math.hypot(q[0]-p[0],q[1]-p[1]);if(L<8)return 0;const ux=(q[0]-p[0])/L,uy=(q[1]-p[1])/L;let h=0;
     for(let k=0;k<24;k++){const t=.05+.9*k/23,x=p[0]+(q[0]-p[0])*t,y=p[1]+(q[1]-p[1])*t;let ok=false;
-      for(let o=-2;o<=2&&!ok;o++){const xx=Math.round(x-uy*o),yy=Math.round(y+ux*o);if(xx>0&&yy>0&&xx<W-1&&yy<H-1&&G[yy*W+xx]>=thr*.8)ok=true}if(ok)h++}
+      for(let o=-2;o<=2&&!ok;o++){const xx=Math.round(x-uy*o),yy=Math.round(y+ux*o);if(xx>0&&yy>0&&xx<W-1&&yy<H-1&&G[yy*W+xx]>=thr*.6)ok=true}if(ok)h++}
     return h/24};
   let best=null;const N=Ls.length;
   for(let a=0;a<N;a++)for(let b=a+1;b<N;b++)for(let c=b+1;c<N;c++)for(let e=c+1;e<N;e++){
@@ -415,7 +420,7 @@ function refine(d,W,H,qf){
     let pts=[];
     for(let k=0;k<30;k++){const t=len*(.08+.84*k/29),px=a[0]+ux*t,py=a[1]+uy*t;let bo=0,bv=0;
       for(let o=-S;o<=S;o++){const v=Math.abs(at(px+nx*(o+2),py+ny*(o+2))-at(px+nx*(o-2),py+ny*(o-2)));if(v>bv){bv=v;bo=o}}
-      if(bv>=25)pts.push([t,bo])}
+      if(bv>=14)pts.push([t,bo])}
     let m=0,c0=0,ok=pts.length>=8;
     for(let it=0;it<3&&ok;it++){const n=pts.length;let st=0,so=0,stt=0,sto=0;for(const[t,o]of pts){st+=t;so+=o;stt+=t*t;sto+=t*o}
       const den=n*stt-st*st;if(Math.abs(den)<1e-6){ok=false;break}m=(n*sto-st*so)/den;c0=(so-m*st)/n;
@@ -429,7 +434,9 @@ function refine(d,W,H,qf){
 async function findDocImg(src,strict){
   const im=await loadImg(src),s=Math.min(1,1400/Math.max(im.width,im.height)),W=im.width*s|0,H=im.height*s|0,c=cv(W,H),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,W,H);
   const k2=360/Math.max(W,H),cw=Math.round(W*k2),ch=Math.round(H*k2),c2=cv(cw,ch),x2=c2.getContext('2d',{willReadFrequently:true});x2.drawImage(c,0,0,cw,ch);
-  const q=detect(x2.getImageData(0,0,cw,ch).data,cw,ch,strict);if(!q)return null;
+  let q=detect(x2.getImageData(0,0,cw,ch).data,cw,ch,strict);
+  if(!q){const k3=176/Math.max(W,H),c3=Math.round(W*k3),h3=Math.round(H*k3),c4=cv(c3,h3),x4=c4.getContext('2d',{willReadFrequently:true});x4.drawImage(c,0,0,c3,h3);q=detect(x4.getImageData(0,0,c3,h3).data,c3,h3,strict)}
+  if(!q)return null;
   return refine(x.getImageData(0,0,W,H).data,W,H,q)}
 const autoQ=src=>findDocImg(src,false);
 function alignOk(q,vw,vh){
@@ -461,6 +468,19 @@ function trimEdges(d,W,H){
       offs.push(off<0?0:off)}
     offs.sort((p,q)=>p-q);const v=offs[Math.floor(offs.length*.85)];return v?v+2:0};
   return[0,1,2,3].map(side)}
+function trueAspect(Q,sw,sh){
+  const u0=sw/2,v0=sh/2,D=Math.hypot(sw,sh),m=[Q[0],Q[1],Q[3],Q[2]].map(p=>[p[0]-u0,p[1]-v0,1]);
+  const cr=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dt=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const m1=m[0],m2=m[1],m3=m[2],m4=m[3],c14=cr(m1,m4),c24=cr(m2,m4),c34=cr(m3,m4);
+  const simple=Math.hypot(m2[0]-m1[0],m2[1]-m1[1])/Math.hypot(m3[0]-m1[0],m3[1]-m1[1]);
+  const k2=dt(c14,m3)/dt(c24,m3),k3=dt(c14,m2)/dt(c34,m2);
+  if(!isFinite(k2)||!isFinite(k3))return simple;
+  const n2=[k2*m2[0]-m1[0],k2*m2[1]-m1[1]],n3=[k3*m3[0]-m1[0],k3*m3[1]-m1[1]],den=(k2-1)*(k3-1),prior=(.6*D)*(.6*D);
+  let f2=Math.abs(den)>.02?-(n2[0]*n3[0]+n2[1]*n3[1])/den:-1;
+  if(!(f2>(.35*D)*(.35*D)&&f2<(1.3*D)*(1.3*D)))f2=prior;
+  const L2=Math.sqrt((n2[0]*n2[0]+n2[1]*n2[1])/f2+(k2-1)*(k2-1)),L3=Math.sqrt((n3[0]*n3[0]+n3[1]*n3[1])/f2+(k3-1)*(k3-1)),r=L2/L3;
+  return isFinite(r)&&r>0?r:simple}
+function paperLike(q,sw,sh){const r=trueAspect(q.map(p=>[p[0]*sw,p[1]*sh]),sw,sh),L=Math.max(r,1/r);return L>1.15&&L<1.85}
 async function warp(src,q){
   if(q.every((a,i)=>a[0]===(i%3?1:0)&&a[1]===(i<2?0:1)))return src;
   const im=await loadImg(src),sw=im.width,sh=im.height,sc=cv(sw,sh),sx=sc.getContext('2d');sx.drawImage(im,0,0);const sd=sx.getImageData(0,0,sw,sh).data;
@@ -468,7 +488,9 @@ async function warp(src,q){
   {const ex=[Q[1][0]-Q[0][0]+Q[2][0]-Q[3][0],Q[1][1]-Q[0][1]+Q[2][1]-Q[3][1]],ey=[Q[3][0]-Q[0][0]+Q[2][0]-Q[1][0],Q[3][1]-Q[0][1]+Q[2][1]-Q[1][1]],lx=Math.hypot(ex[0],ex[1])||1,ly=Math.hypot(ey[0],ey[1])||1,m=Math.max(sw,sh)*.004,sg=[[1,1],[-1,1],[-1,-1],[1,-1]];
    for(let i=0;i<4;i++){Q[i][0]+=m*(sg[i][0]*ex[0]/lx+sg[i][1]*ey[0]/ly);Q[i][1]+=m*(sg[i][0]*ex[1]/lx+sg[i][1]*ey[1]/ly)}}
   let W=Math.max(d(0,1),d(3,2)),H=Math.max(d(0,3),d(1,2));
-  {const Lg=Math.max(W,H),Sm=Math.min(W,H),r=Lg/Sm,c=[1.4142,1.2941,1.6471].reduce((a,b)=>Math.abs(b-r)<Math.abs(a-r)?b:a);if(Math.abs(c-r)/c<.1){if(W>=H)H=W/c;else W=H/c}}
+  {const S=Math.max(W,H),r=trueAspect(Q,sw,sh),Lg=Math.max(r,1/r),c=[1.4142,1.2941,1.6471].reduce((a,b)=>Math.abs(b-Lg)<Math.abs(a-Lg)?b:a),
+    L2=ratioMode==='a4'?1.4142:ratioMode==='auto'?(Math.abs(c-Lg)/c<.1?c:Lg):Lg;
+   if(r>=1){W=S;H=S/L2}else{H=S;W=S/L2}}
   const k=Math.min(1,3200/Math.max(W,H));W=Math.max(50,W*k|0);H=Math.max(50,H*k|0);
   const h=solveH([[0,0],[W,0],[W,H],[0,H]],Q),out=cv(W,H),ox=out.getContext('2d'),O=ox.createImageData(W,H),od=O.data;
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const w=h[6]*x+h[7]*y+1,u=(h[0]*x+h[1]*y+h[2])/w,v=(h[3]*x+h[4]*y+h[5])/w,x0=Math.floor(u),y0=Math.floor(v),o=(y*W+x)*4;
@@ -494,7 +516,7 @@ async function capture(q){
   try{const tr=stream&&stream.getVideoTracks()[0];
     if(tr&&window.ImageCapture){const blob=await Promise.race([new ImageCapture(tr).takePhoto(),new Promise((_,j)=>setTimeout(j,3000))]);url=await norm(await readF(blob))}}catch(e){}
   if(!url){fromVideo=true;const v=$('vid'),k=Math.min(1,3200/Math.max(v.videoWidth,v.videoHeight)),c=cv(v.videoWidth*k|0,v.videoHeight*k|0);c.getContext('2d').drawImage(v,0,0,c.width,c.height);url=c.toDataURL('image/jpeg',.95)}
-  const q2=(await findDocImg(url,false))||(fromVideo?q:null);
+  const q2=(await findDocImg(url,false))||(fromVideo?q:null);if(!q2)toast('Края листа не найдены. Откройте «Края» и задайте их вручную');
   const p=mkPage(url,q2);p.f='auto';await build(p);if(retakeIdx>=0){ed.pages[retakeIdx]=p;pi=retakeIdx;retakeIdx=-1;keep();stopCam();openEd(ed);return}ed.pages.push(p);keep();cstrip();updCnt()}
 function strip(el,tap,isEd){el.innerHTML='';
   ed.pages.forEach((p,i)=>{const d=document.createElement('div');d.className='th'+(isEd&&i===pi?' on':'')+(sel.has(i)?' sl':'');
@@ -530,9 +552,9 @@ function camLoop(){
         for(let i=0;i<W*H;i++)g[i]=(d2[i*4]*77+d2[i*4+1]*150+d2[i*4+2]*29)>>8;
         const xs=q.map(p=>p[0]*W),ys=q.map(p=>p[1]*H);sh=lapVar(g,W,Math.max(1,Math.min(...xs)|0),Math.max(1,Math.min(...ys)|0),Math.min(W-1,Math.max(...xs)|0),Math.min(H-1,Math.max(...ys)|0));maxS=Math.max(maxS*.97,sh)}
       draw(q);
-      const el=tF?Date.now()-tF:0,sOk=(sh>=30&&sh>=.8*maxS)||(stab>=14&&sh>=8),late=el>3000;
-      $('cst').textContent=!auto?'Ручной режим: нажмите кнопку':!q?'Наведите на документ':!armed?'Сохранено. Покажите следующую страницу':alOk?(stab<6?'Держите ровно…':'Снимаю…'):late?'Снимаю и выравниваю лист…':'Выровняйте телефон над листом… '+Math.max(1,Math.ceil((3000-el)/1000))+' с';
-      if(auto&&armed&&q&&stab>=6&&sOk&&(alOk||late)){armed=false;capT=Date.now();tF=0;thumb=new Uint8ClampedArray(td);busy=true;await capture(q);busy=false}
+      const shapeOk=!q||ratioMode==='free'||paperLike(q,v.videoWidth,v.videoHeight),el=tF?Date.now()-tF:0,sOk=(sh>=30&&sh>=.8*maxS)||(stab>=14&&sh>=8),late=el>3000;
+      $('cst').textContent=!auto?'Ручной режим: нажмите кнопку':!q?'Наведите на документ':!shapeOk?'Нужен лист формата A4 целиком':!armed?'Сохранено. Покажите следующую страницу':alOk?(stab<6?'Держите ровно…':'Снимаю…'):late?'Снимаю и выравниваю лист…':'Выровняйте телефон над листом… '+Math.max(1,Math.ceil((3000-el)/1000))+' с';
+      if(auto&&armed&&q&&shapeOk&&stab>=6&&sOk&&(alOk||late)){armed=false;capT=Date.now();tF=0;thumb=new Uint8ClampedArray(td);busy=true;await capture(q);busy=false}
     }}catch(e){busy=false}
     setTimeout(step,150)};
   step()}
@@ -751,6 +773,10 @@ const syncAuto=()=>{$('sau').textContent=auto?'Включён':'Выключен
 const toggleAuto=()=>{auto=!auto;try{localStorage.setItem('auto',auto?'1':'0')}catch(e){}syncAuto()};
 try{auto=localStorage.getItem('auto')!=='0'}catch(e){}
 syncAuto();$('sau').onclick=toggleAuto;$('cauto').onclick=toggleAuto;$('sth').onclick=()=>$('th').onclick();
+const RT={a4:['A4','Только A4'],auto:['Авто','Авто: A4, Letter или Legal'],free:['Как снято','Как снято, без подгонки']};
+try{const v=localStorage.getItem('ratio');if(RT[v])ratioMode=v}catch(e){}
+const syncRatio=()=>{$('srt').textContent=RT[ratioMode][0]};syncRatio();
+$('srt').onclick=()=>{const k=Object.keys(RT);ratioMode=k[(k.indexOf(ratioMode)+1)%k.length];try{localStorage.setItem('ratio',ratioMode)}catch(e){}syncRatio();toast('Пропорции: '+RT[ratioMode][1]+'. Для новых снимков, «Края» и «Перспектива»')};
 let ulog=null;
 if(OFFLINE&&'serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(ulog&&e.data&&e.data.t==='dl')ulog('Скачано '+e.data.i+' из '+e.data.n+': '+e.data.u)});
 async function updateApp(){
