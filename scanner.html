@@ -80,11 +80,16 @@ main.set{display:flex;flex-direction:column;gap:10px;padding-bottom:14px}#ulog{b
 .card .x{font-size:18px;letter-spacing:1px}
 .fld{width:100%;padding:10px;border-radius:10px;border:1px solid var(--ln);background:var(--bg);color:var(--tx);font:inherit;margin:2px 0 8px}.lbl{font-size:12px;color:var(--mu)}
 .tm{height:40px;width:auto;flex:0 0 auto}
+.ocr{position:relative;container-type:inline-size;background:#fff;border:1px solid var(--ln);overflow:hidden}
+.oimg{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none}
+.ol{position:absolute;white-space:pre;line-height:1;transform-origin:0 0;font-family:"Roboto","DejaVu Sans",Arial,sans-serif;color:#111;outline:none;padding:0;margin:0}
+.ol:focus{background:rgba(25,188,170,.18)}
 </style>
 </head>
 <body>
 <div id="home" class="scr">
   <header><img class="tm" alt="Panacea Universal" src="data:image/png;base64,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"><span class="logo">PDF Scanner offline</span><span class="sp"></span><button class="ib" id="th" aria-label="Тема">🌓</button><button class="ib" id="qrb" aria-label="Сканер QR-кода" style="color:var(--ac)"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/><rect x="7" y="7" width="4" height="4" rx=".5"/><rect x="13" y="7" width="4" height="4" rx=".5"/><rect x="7" y="13" width="4" height="4" rx=".5"/><path d="M14 14h3v3"/></svg></button></header>
+  <div id="ibn" class="srow" hidden style="margin:8px 14px 0"><span style="font-size:13px">Откройте как приложение: без панели браузера и значка «ссылка»</span><button class="done" id="ibtn">Установить</button><button class="ib" id="ibx" aria-label="Скрыть" style="width:32px;height:32px">✕</button></div>
   <div class="srch" id="srch"><input id="q" type="search" placeholder="Поиск документов"></div>
   <div id="fchips"></div>
   <main id="list" class="grid"></main>
@@ -122,8 +127,8 @@ main.set{display:flex;flex-direction:column;gap:10px;padding-bottom:14px}#ulog{b
   <header>
     <button class="ib" id="eb" aria-label="Назад">←</button>
     <input id="dname" type="text" aria-label="Название">
-    <button class="ib" id="shr" aria-label="Поделиться и экспорт"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92 1.61 0 2.92-1.31 2.92-2.92s-1.31-2.92-2.92-2.92z"/></svg></button>
     <button class="done" id="esave">Сохранить</button>
+    <button class="ib" id="shr" aria-label="Поделиться и экспорт"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92 1.61 0 2.92-1.31 2.92-2.92s-1.31-2.92-2.92-2.92z"/></svg></button>
   </header>
   <div id="stage"><img id="pv" alt=""><span id="cnt"></span></div>
   <div id="thumbs"></div>
@@ -190,6 +195,7 @@ main.set{display:flex;flex-direction:column;gap:10px;padding-bottom:14px}#ulog{b
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js"></script>
 <script>
 const $=i=>document.getElementById(i);
 let docs=[],ed=null,pi=0,stream=null,sig=null,folders=[],curFolder='*',ratioMode='a4';
@@ -205,7 +211,7 @@ function dl(blob,name){const a=document.createElement('a');a.href=URL.createObje
 const DB=new Promise(r=>{try{const q=indexedDB.open('scanner',1);q.onupgradeneeded=()=>q.result.createObjectStore('k');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch(e){r(null)}});
 async function dbget(k){const d=await DB;if(!d)return null;return new Promise(r=>{try{const q=d.transaction('k').objectStore('k').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch(e){r(null)}})}
 async function dbset(k,v){const d=await DB;if(!d)return;return new Promise(r=>{try{const t=d.transaction('k','readwrite');t.objectStore('k').put(v,k);t.oncomplete=()=>r();t.onerror=()=>r()}catch(e){r()}})}
-const persist=()=>{dbset('folders',folders);return dbset('docs',docs.map(d=>({id:d.id,name:d.name,date:d.date,folder:d.folder||'',pages:d.pages.map(p=>({orig:p.orig,q:p.q,view:p.view,f:p.f,txt:p.txt||''}))})))};
+const persist=()=>{dbset('folders',folders);return dbset('docs',docs.map(d=>({id:d.id,name:d.name,date:d.date,folder:d.folder||'',pages:d.pages.map(p=>({orig:p.orig,q:p.q,view:p.view,f:p.f,txt:p.txt||'',ocr:p.ocr||null}))})))};
 
 /* изображения */
 async function norm(src){const im=await loadImg(src),s=Math.min(1,3200/Math.max(im.width,im.height)),c=cv(im.width*s|0,im.height*s|0);c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.92)}
@@ -502,7 +508,7 @@ async function warp(src,q){
   ox.putImageData(O,0,0);
   if(tr[0]||tr[1]||tr[2]||tr[3]){const w2=W-tr[0]-tr[2],h2=H-tr[1]-tr[3];if(w2>50&&h2>50){const c2=cv(w2,h2);c2.getContext('2d').drawImage(out,tr[0],tr[1],w2,h2,0,0,w2,h2);return c2.toDataURL('image/jpeg',.93)}}
   return out.toDataURL('image/jpeg',.93)}
-async function build(p){p.src=await warp(p.orig,p.q);p.view=await applyF(p.src,p.f)}
+async function build(p){p.ocr=null;p.src=await warp(p.orig,p.q);p.view=await applyF(p.src,p.f)}
 async function ensure(p){if(!p.src)p.src=await warp(p.orig,p.q)}
 async function bake(p,s){p.orig=s;p.src=s;p.q=FULLQ();p.view=await applyF(s,p.f);renderEd()}
 
@@ -707,21 +713,91 @@ async function prep(src){const im=await loadImg(src),s=Math.min(2,3000/Math.max(
   const d=x.getImageData(0,0,c.width,c.height),p=d.data;let lo=255,hi=0;
   for(let i=0;i<p.length;i+=4){const g=.299*p[i]+.587*p[i+1]+.114*p[i+2];p[i]=g;if(g<lo)lo=g;if(g>hi)hi=g}
   const k=255/Math.max(1,hi-lo);for(let i=0;i<p.length;i+=4)p[i]=p[i+1]=p[i+2]=(p[i]-lo)*k;
-  x.putImageData(d,0,0);return c.toDataURL('image/png')}
+  x.putImageData(d,0,0);prepS=s;return c.toDataURL('image/png')}
 async function getW(){if(ow)return ow;const o=OFFLINE?{workerPath:'lib/worker.min.js',corePath:'lib/',langPath:'lib/lang',workerBlobURL:false}:{};ow=await tmo(Tesseract.createWorker('rus+eng',1,o),60000);return ow}
+let prepS=1;
+/* распознавание: текст на тех же местах и тем же размером */
+const OFNT='"Roboto","DejaVu Sans",Arial,sans-serif';
+function ocrLinesFrom(d,sc){
+  let L=d.lines;if(!L&&d.blocks){L=[];for(const b of d.blocks)for(const q of b.paragraphs||[])for(const l of q.lines||[])L.push(l)}
+  const mk=ws=>{const x0=Math.min(...ws.map(w=>w.bbox.x0)),y0=Math.min(...ws.map(w=>w.bbox.y0)),x1=Math.max(...ws.map(w=>w.bbox.x1)),y1=Math.max(...ws.map(w=>w.bbox.y1));
+    return{t:ws.map(w=>w.text.trim()).join(' '),x:x0/sc,y:y0/sc,w:(x1-x0)/sc,h:(y1-y0)/sc}};
+  const out=[];
+  for(const l of L||[]){if(!l.bbox||!l.text||!l.text.trim())continue;
+    const ws=(l.words||[]).filter(w=>w.text&&w.text.trim()&&w.bbox),lh=l.bbox.y1-l.bbox.y0;
+    if(ws.length<2){out.push(mk([{text:l.text.replace(/\s+$/,'').replace(/\n/g,' '),bbox:l.bbox}]));continue}
+    let cur=[ws[0]];
+    for(let i=1;i<ws.length;i++){if(ws[i].bbox.x0-ws[i-1].bbox.x1>lh*1.6){out.push(mk(cur));cur=[ws[i]]}else cur.push(ws[i])}
+    out.push(mk(cur))}
+  return out.sort((a,b)=>a.y-b.y||a.x-b.x)}
+function ocrLayout(lines){
+  const c=document.createElement('canvas').getContext('2d');
+  const B=lines.map(l=>{
+    c.font='100px '+OFNT;const m=c.measureText(l.t),asc=Math.max(.5,m.actualBoundingBoxAscent/100),desc=Math.max(0,m.actualBoundingBoxDescent/100),
+      fa=m.fontBoundingBoxAscent/100,fd=m.fontBoundingBoxDescent/100,ink0=m.actualBoundingBoxLeft/100,inkW=Math.max(.1,(m.actualBoundingBoxRight+m.actualBoundingBoxLeft)/100),
+      fsh=Math.max(6,Math.min(l.h/(asc+desc),l.h*1.8));
+    return{...l,fsh,fsw0:l.w/inkW,desc,ink0,inkW,off:isFinite(fa+fd)&&fa+fd>0?((1-(fa+fd))/2+fa):.845}});
+  const med=a=>{a=a.slice().sort((x,y)=>x-y);return a[a.length>>1]},sxm=Math.max(.6,Math.min(1.4,med(B.map(l=>l.fsw0/l.fsh))||1));
+  B.forEach(l=>{l.fsw=l.fsw0/sxm});
+  return B.map((l,i)=>{
+    let fs=l.fsh;
+    if(Math.abs(l.fsh/l.fsw-1)>.18){let n=0;for(let j=Math.max(0,i-3);j<=Math.min(B.length-1,i+3);j++)if(j!==i&&Math.abs(B[j].fsw/l.fsw-1)<.15)n++;if(n>=2)fs=l.fsw}
+    return{t:l.t,x:l.x,y:l.y,w:l.w,h:l.h,fs,off:l.off,ink0:l.ink0,base:l.y+l.h-l.desc*fs,sx:Math.max(.5,Math.min(1.8,l.w/(l.inkW*fs)))}})}
+function ocrHtml(o){return o.lines.map((l,i)=>'<div class="ol" contenteditable="true" spellcheck="false" data-i="'+i+'" style="left:'+((l.x+(l.ink0||0)*l.fs*l.sx)/o.W*100).toFixed(3)+'%;top:'+((l.base-l.off*l.fs)/o.H*100).toFixed(3)+'%;font-size:'+(l.fs/o.W*100).toFixed(3)+'cqw;transform:scaleX('+l.sx.toFixed(3)+')">'+escH(l.t)+'</div>').join('')}
+let ocrFontLoader=async doc=>{
+  if(!window.fontkit)throw new Error('Текстовый слой PDF работает в офлайн-версии приложения');
+  doc.registerFontkit(window.fontkit);const r=await fetch('lib/DejaVuSans.ttf');if(!r.ok)throw new Error('Не найден файл шрифта');
+  return doc.embedFont(new Uint8Array(await r.arrayBuffer()),{subset:true})};
+async function ocrPdfBytes(p,mode){
+  const{PDFDocument,rgb,setCharacterSpacing}=PDFLib,o=p.ocr,doc=await PDFDocument.create(),font=await ocrFontLoader(doc),k=.75,pw=o.W*k,ph=o.H*k,pg=doc.addPage([pw,ph]);
+  if(mode==='scan'){const u=p.view,b=atob(u.split(',')[1]),u8=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u8[i]=b.charCodeAt(i);
+    const im=/image\/png/.test(u.slice(0,30))?await doc.embedPng(u8):await doc.embedJpg(u8);pg.drawImage(im,{x:0,y:0,width:pw,height:ph})}
+  for(const l of o.lines){if(!l.t.trim())continue;
+    const size=l.fs*k,nat=font.widthOfTextAtSize(l.t,size),ratio=nat/(l.w*k),n=Math.max(1,[...l.t].length-1),cs=ratio>.6&&ratio<1.6?(l.w*k-nat)/n:0;
+    pg.pushOperators(setCharacterSpacing(cs));
+    pg.drawText(l.t,{x:(l.x+(l.ink0||0)*l.fs)*k,y:ph-l.base*k,size,font,color:rgb(0,0,0),opacity:mode==='scan'?0:1});
+    pg.pushOperators(setCharacterSpacing(0))}
+  return doc.save()}
+function fileDlg(getBytes,name){
+  sheet('<h3 style="margin:0 0 8px">Сохранить PDF</h3><div class="lbl">Имя файла</div><input id="xn" class="fld" type="text" value="'+escH(name)+'"><button class="act" data-a="phone"><span class="e">📂</span>Сохранить на телефон (выбрать папку)</button><button class="act" data-a="share"><span class="e">📤</span>Отправить: WhatsApp, Telegram…</button><button class="act" data-a="drive"><span class="e">☁️</span>Отправить на Google Диск (выбрать папку)</button>');
+  $('sc').onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;
+    try{toast('Готовлю PDF…');const bytes=await getBytes(),nm=($('xn').value.trim()||name).replace(/[\\/:*?"<>|]/g,'_')+'.pdf',f=new File([bytes],nm,{type:'application/pdf'});
+      if(b.dataset.a==='phone')await savePhone(f,nm);else await shareFiles([f],nm,b.dataset.a==='drive')}
+    catch(err){if(err&&err.name!=='AbortError')toast('Не получилось: '+(err.message||err))}}}
+function showOcr(p){
+  const o=p.ocr;let tab=o?'L':'T';
+  sheet('<h3 style="margin:0 0 6px">Распознанный текст</h3><div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><button class="done" id="vl">Макет</button><button class="done g" id="vt">Текст</button><label style="margin-left:auto;font-size:13px;display:flex;gap:4px;align-items:center"><input type="checkbox" id="oshow"> оригинал</label></div><div id="olay" class="ocr"></div><textarea id="tx" hidden></textarea>'
+   +'<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="done" id="ts">Сохранить правку</button><button class="done g" id="tc">Копировать</button><button class="done g" id="tt">.txt</button><button class="done g" id="tp">PDF как скан + текст</button><button class="done g" id="tq">PDF только текст</button><button class="done g" id="tr">Заново</button></div><p id="tn" style="color:var(--mu);font-size:13px"></p>');
+  const lay=$('olay'),tx=$('tx');
+  if(o){lay.style.aspectRatio=o.W+' / '+o.H;lay.innerHTML='<img class="oimg" alt="">'+ocrHtml(o);lay.firstChild.src=p.view}
+  else{lay.hidden=true;$('vl').hidden=true;$('vt').hidden=true;$('oshow').parentNode.hidden=true;$('tp').hidden=$('tq').hidden=true}
+  const lines=()=>o?o.lines.map(l=>l.t):tx.value.split('\n');
+  const fromLay=()=>{lay.querySelectorAll('.ol').forEach(d=>{o.lines[+d.dataset.i].t=d.innerText.replace(/\n+$/,'')})};
+  const fromTxt=()=>{const ls=tx.value.split('\n');
+    ls.forEach((t,i)=>{if(o.lines[i])o.lines[i].t=t;else{const L=o.lines[o.lines.length-1];o.lines.push({...L,t,y:L.y+L.h*1.35,base:L.base+L.h*1.35})}});o.lines.length=Math.max(1,ls.length)};
+  const sync=()=>{if(!o)return;tab==='L'?fromLay():fromTxt()};
+  const view=t=>{if(o)sync();tab=t;if(o){lay.hidden=t==='T';tx.hidden=t==='L';if(t==='T')tx.value=lines().join('\n');else{lay.innerHTML='<img class="oimg" alt="">'+ocrHtml(o);lay.firstChild.src=p.view;lay.firstChild.style.opacity=$('oshow').checked?.35:0}
+      $('vl').className='done'+(t==='L'?'':' g');$('vt').className='done'+(t==='T'?'':' g')}};
+  if(o)$('vl').onclick=()=>view('L'),$('vt').onclick=()=>view('T');
+  else{tx.hidden=false;tx.value=p.txt||''}
+  $('oshow').onchange=()=>{const im=lay.querySelector('.oimg');if(im)im.style.opacity=$('oshow').checked?.35:0};
+  const save=()=>{sync();p.ocr=o||null;p.txt=lines().join('\n');if(docs.includes(ed))persist()};
+  if(!p.txt.trim())$('tn').textContent='Текст не распознан. Распознавание работает в офлайн-версии: языковые модули лежат внутри приложения. На тестовой странице они недоступны.';
+  $('ts').onclick=()=>{save();toast('Текст сохранён, по нему работает поиск')};
+  $('tc').onclick=async()=>{save();try{await navigator.clipboard.writeText(p.txt);toast('Скопировано')}catch(e){toast('Не удалось скопировать')}};
+  $('tt').onclick=()=>{save();dl(new Blob([p.txt],{type:'text/plain'}),(ed.name||'text')+'.txt')};
+  $('tp').onclick=()=>{save();fileDlg(()=>ocrPdfBytes(p,'scan'),(ed.name||'scan')+' (текст)')};
+  $('tq').onclick=()=>{save();fileDlg(()=>ocrPdfBytes(p,'text'),(ed.name||'scan')+' (только текст)')};
+  $('tr').onclick=()=>{p.ocr=null;p.txt='';ocr(true)}}
 async function ocr(force){
-  const p=ed.pages[pi];if(!p)return;let txt=force===true?'':p.txt||'';
-  if(!txt){toast('Распознаю текст…');
-    try{const w=await getW();txt=(await tmo(w.recognize(await prep(p.view)),120000)).data.text}catch(e){ow=null}
-    if(!txt&&'TextDetector' in window){try{txt=(await new TextDetector().detect(await loadImg(p.view))).map(a=>a.rawValue).join('\n')}catch(e){}}
-    p.txt=txt}
-  sheet('<h3 style="margin:0 0 10px">Распознанный текст</h3><textarea id="tx" spellcheck="true"></textarea><div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="done" id="ts">Сохранить правку</button><button class="done" id="tc">Копировать</button><button class="done" id="tt">Скачать .txt</button><button class="done" id="tr" style="background:var(--mu)">Заново</button></div><p id="tn" style="color:var(--mu);font-size:13px"></p>');
-  $('tx').value=txt;
-  if(!txt.trim())$('tn').textContent='Распознавание работает в офлайн-версии: языковые модули лежат внутри приложения. На этой странице они недоступны, текст можно ввести вручную и сохранить.';
-  $('ts').onclick=()=>{p.txt=$('tx').value;if(docs.includes(ed))persist();toast('Текст сохранён, по нему работает поиск')};
-  $('tc').onclick=async()=>{try{await navigator.clipboard.writeText($('tx').value);toast('Скопировано')}catch(e){$('tx').select()}};
-  $('tt').onclick=()=>dl(new Blob([$('tx').value],{type:'text/plain'}),(ed.name||'text')+'.txt');
-  $('tr').onclick=()=>{p.txt='';ocr(true)}}
+  const p=ed.pages[pi];if(!p)return;
+  if(!force&&(p.ocr||p.txt))return showOcr(p);
+  toast('Распознаю текст…');let lines=[],plain='';
+  const im0=await loadImg(p.view),W=im0.width,H=im0.height;
+  try{const w=await getW(),pu=await prep(p.view),r=await tmo(w.recognize(pu),120000);plain=r.data.text||'';lines=ocrLinesFrom(r.data,prepS)}catch(e){ow=null}
+  if(!lines.length&&'TextDetector' in window){try{lines=(await new TextDetector().detect(im0)).map(a=>({t:a.rawValue,x:a.boundingBox.x,y:a.boundingBox.y,w:a.boundingBox.width,h:a.boundingBox.height}))}catch(e){}}
+  p.ocr=lines.length?{W,H,lines:ocrLayout(lines)}:null;p.txt=lines.length?lines.map(l=>l.t).join('\n'):plain.trim();
+  showOcr(p)}
 
 /* экспорт и сохранение: каждый раз спрашиваем имя и папку */
 let scope='all',svNm='',svFolder='';
@@ -976,6 +1052,29 @@ function openIncoming(fs){
     $('sc').onclick=e=>{const b=e.target.closest('[data-o]');if(!b)return;$('sheet').hidden=true;b.dataset.o==='open'?openPdf(fs[0]):importAsDoc(fs)}}
   else importAsDoc(fs)}
 if('launchQueue' in window)launchQueue.setConsumer(async p=>{const fs=[];for(const h of p.files||[])fs.push(await h.getFile());openIncoming(fs)});
+
+/* кнопка «Назад» на телефоне: закрывает текущий экран, а не приложение */
+let lastBack=0;
+function backClose(){
+  if(!$('cam').hidden){if(appendPdf)camDone();else{stopCam();goHome()}return}
+  if(!$('qr').hidden){closeQr();return}
+  if(!$('pdf').hidden){$('pdx').click();return}
+  if(!$('ed').hidden){if(document.querySelector('.ov')){renderEd();return}if(selMode){selMode=false;sel.clear();renderEd();return}$('eb').click()}}
+try{history.pushState({g:1},'')}catch(e){}
+addEventListener('popstate',()=>{
+  const keepGuard=()=>{try{history.pushState({g:1},'')}catch(e){}};
+  if(!$('sheet').hidden){$('sheet').hidden=true;padNext=null;keepGuard();return}
+  if($('home').hidden){backClose();keepGuard();return}
+  if(Date.now()-lastBack<2000){history.back();return}
+  lastBack=Date.now();toast('Нажмите «Назад» ещё раз, чтобы выйти');keepGuard()});
+
+/* установка как приложение: без панели браузера */
+let instEv=null;
+const isStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e});
+try{if(OFFLINE&&!isStandalone()&&!localStorage.getItem('noInst'))$('ibn').hidden=false}catch(e){}
+$('ibx').onclick=()=>{$('ibn').hidden=true;try{localStorage.setItem('noInst','1')}catch(e){}};
+$('ibtn').onclick=async()=>{if(instEv){instEv.prompt();try{await instEv.userChoice}catch(e){}instEv=null;$('ibn').hidden=true}else toast('В меню Chrome (⋮) выберите «Установить приложение» или «Добавить на главный экран»')};
 
 /* QR-код */
 let qrOn=false,qid=0;

@@ -4,13 +4,15 @@ const {execSync}=require('child_process'),fs=require('fs'),path=require('path');
 const W=path.join(__dirname,'work'),D=path.join(__dirname,'dist'),L=path.join(D,'lib');
 fs.mkdirSync(path.join(L,'lang'),{recursive:true});fs.mkdirSync(W,{recursive:true});
 fs.writeFileSync(path.join(W,'package.json'),'{"name":"w","private":true}');
-execSync('npm i tesseract.js@5.1.1 @tesseract.js-data/rus @tesseract.js-data/eng jspdf@2.5.1 pdfjs-dist@3.11.174 mammoth@1.6.0 xlsx@0.18.5 jsqr@1.4.0 pdf-lib@1.17.1',{cwd:W,stdio:'inherit'});
+execSync('npm i tesseract.js@5.1.1 @tesseract.js-data/rus @tesseract.js-data/eng jspdf@2.5.1 pdfjs-dist@3.11.174 mammoth@1.6.0 xlsx@0.18.5 jsqr@1.4.0 pdf-lib@1.17.1 @pdf-lib/fontkit@1.1.1 dejavu-fonts-ttf@2.37.3',{cwd:W,stdio:'inherit'});
 const nm=p=>path.join(W,'node_modules',p),cp=(a,b)=>fs.copyFileSync(nm(a),path.join(L,b));
 const walk=(d,o=[])=>{for(const f of fs.readdirSync(d)){const p=path.join(d,f);fs.statSync(p).isDirectory()?walk(p,o):o.push(p)}return o};
 cp('tesseract.js/dist/tesseract.min.js','tesseract.min.js');cp('tesseract.js/dist/worker.min.js','worker.min.js');
 cp('jspdf/dist/jspdf.umd.min.js','jspdf.umd.min.js');
 cp('pdfjs-dist/build/pdf.min.js','pdf.min.js');cp('pdfjs-dist/build/pdf.worker.min.js','pdf.worker.min.js');
 cp('mammoth/mammoth.browser.min.js','mammoth.browser.min.js');cp('xlsx/dist/xlsx.full.min.js','xlsx.full.min.js');cp('jsqr/dist/jsQR.js','jsQR.min.js');cp('pdf-lib/dist/pdf-lib.min.js','pdf-lib.min.js');
+try{cp('@pdf-lib/fontkit/dist/fontkit.umd.min.js','fontkit.umd.min.js')}catch(e){console.warn('fontkit не найден:',e.message)}
+try{const ft=walk(nm('dejavu-fonts-ttf')).find(f=>/DejaVuSans\.ttf$/.test(f));fs.copyFileSync(ft,path.join(L,'DejaVuSans.ttf'))}catch(e){console.warn('шрифт DejaVuSans не найден:',e.message)}
 for(const f of fs.readdirSync(nm('tesseract.js-core')))if(/^tesseract-core.*\.(js|wasm)$/.test(f))cp('tesseract.js-core/'+f,f);
 for(const l of ['rus','eng']){ // берём самую точную модель, какая есть в пакете
   const a=walk(nm('@tesseract.js-data/'+l)).filter(f=>f.endsWith('.traineddata.gz'));
@@ -18,7 +20,7 @@ for(const l of ['rus','eng']){ // берём самую точную модел�
 const BUILD=Date.now().toString(36);
 let h=fs.readFileSync(path.join(__dirname,'scanner.html'),'utf8');
 h=h.replace(/https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/[^"']+\/([^\/"']+)(?=["'])/g,(m,f)=>'lib/'+f)
-   .replace('/*OFFLINE*/false','true').replace("/*BUILD*/'dev'",JSON.stringify(BUILD)).replace('</head>','<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"></head>');
+   .replace('https://cdn.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js','lib/fontkit.umd.min.js').replace('/*OFFLINE*/false','true').replace("/*BUILD*/'dev'",JSON.stringify(BUILD)).replace('</head>','<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"></head>');
 fs.writeFileSync(path.join(D,'index.html'),h);
 fs.writeFileSync(path.join(D,'icon.svg'),'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="110" fill="#19bcaa"/><path d="M160 96h140l72 72v248H160z" fill="#fff"/><path d="M200 250h120M200 300h120M200 350h80" stroke="#19bcaa" stroke-width="18" stroke-linecap="round"/></svg>');
 const zl=require('zlib');
